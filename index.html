@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>Klinik Akasia — Locum</title>
+<style>
+  :root { --teal:#0f766e; --teal-d:#115e59; --teal-l:#ccfbf1; --cream:#fdf8ec; --ink:#1f2937; --mute:#6b7280; --line:#e5e7eb; --red:#b91c1c; --amber:#b45309; --green:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--cream); }
+  header { background:var(--teal); color:#fff; padding:14px 16px; }
+  header h1 { margin:0; font-size:19px; letter-spacing:.3px; }
+  header .tag { font-size:12px; opacity:.85; font-style:italic; }
+  header .who { font-size:12px; margin-top:4px; opacity:.9; }
+  nav { display:flex; gap:6px; overflow-x:auto; padding:8px 10px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  nav button { flex:0 0 auto; border:1px solid var(--line); background:#fff; color:var(--teal-d); border-radius:999px; padding:7px 13px; font-size:14px; }
+  nav button.on { background:var(--teal); color:#fff; border-color:var(--teal); }
+  main { padding:12px; max-width:1100px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card h3 { margin:0 0 6px; font-size:16px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .muted { color:var(--mute); font-size:13px; }
+  .btn { border:0; border-radius:10px; padding:10px 14px; font-size:15px; background:var(--teal); color:#fff; cursor:pointer; }
+  .btn.big { width:100%; padding:16px; font-size:18px; font-weight:600; }
+  .btn.sec { background:#fff; color:var(--teal-d); border:1px solid var(--teal); }
+  .btn.warn { background:var(--red); }
+  .btn.sm { padding:6px 10px; font-size:13px; border-radius:8px; }
+  .btn:disabled { opacity:.5; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; background:#f3f4f6; color:var(--ink); white-space:nowrap; }
+  .pill.ok { background:#dcfce7; color:var(--green); } .pill.wait { background:#fef3c7; color:var(--amber); } .pill.bad { background:#fee2e2; color:var(--red); } .pill.info { background:var(--teal-l); color:var(--teal-d); }
+  table { width:100%; border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f9fafb; font-weight:600; position:sticky; top:0; }
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; align-items:end; }
+  label { font-size:12px; color:var(--mute); display:block; }
+  input, select, textarea { width:100%; padding:9px; border:1px solid #d1d5db; border-radius:8px; font-size:15px; background:#fff; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-left:4px solid var(--teal); border-radius:10px; padding:10px 12px; }
+  .kpi b { display:block; font-size:22px; color:var(--teal-d); }
+  .kpi span { font-size:12px; color:var(--mute); }
+  .bar { height:10px; background:var(--teal); border-radius:5px; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); max-width:92%; padding:12px 16px; border-radius:10px; color:#fff; background:var(--ink); display:none; z-index:9; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  #toast.err { background:var(--red); }
+  .big-time { font-size:28px; font-weight:700; color:var(--teal-d); }
+  details summary { cursor:pointer; color:var(--teal-d); }
+  .modal { position:fixed; inset:0; background:rgba(15,118,110,.92); display:none; align-items:center; justify-content:center; z-index:8; padding:16px; }
+  .modal .card { max-width:380px; width:100%; text-align:center; }
+  .modal h2 { margin:4px 0; color:var(--teal-d); }
+  #gbtn { display:flex; justify-content:center; margin:16px 0 8px; min-height:44px; }
+  .linkbtn { background:none; border:0; color:#fff; text-decoration:underline; font-size:12px; padding:0; margin-left:8px; cursor:pointer; }
+  img.qr { width:240px; height:240px; border:8px solid #fff; border-radius:8px; background:#fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Klinik Akasia · Locum</h1>
+  <div class="tag">Cure With Care</div>
+  <div class="who"><span id="who">Checking your account…</span><button class="linkbtn" id="out" style="display:none" onclick="signOut()">Sign out</button></div>
+</header>
+<nav id="tabs"></nav>
+<main id="app"><div class="card">Loading…</div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="signin" class="modal" role="dialog" aria-modal="true" aria-labelledby="signinTitle">
+  <div class="card">
+    <h2 id="signinTitle">Klinik Akasia</h2>
+    <div class="muted"><i>Cure With Care</i></div>
+    <p>Sign in with the Google account the clinic registered for you.</p>
+    <div id="gbtn"></div>
+    <p id="signinMsg" class="muted" role="alert"></p>
+    <p class="muted" style="font-size:12px">Never sign in for someone else. Every clock-in is recorded against your account.</p>
+  </div>
+</div>
+
+<script>
+var ME = null, TAB = null, OFFICE = null;
+var $ = function (id) { return document.getElementById(id); };
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function rm(v) { return 'RM' + Number(v || 0).toFixed(2); }
+function hm(iso) { return iso ? String(iso).slice(11, 16) : '—'; }
+function dt(iso) { return iso ? String(iso).slice(0, 10) + ' ' + hm(iso) : '—'; }
+function today() { var d = new Date(Date.now() + 8 * 3600000); return d.toISOString().slice(0, 10); }
+function toast(msg, err) { var t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, err ? 7000 : 4500); }
+function pill(s) {
+  var c = /^(Approved|Verified|Paid|Completed|Closed|Confirmed|Active|Corrected)$/.test(s) ? 'ok' : /Pending|Open|Offered|Draft|Recorded/.test(s) ? 'wait' : /Reject|Missing|Cancel|Disput|Hold|Inactive/.test(s) ? 'bad' : 'info';
+  return '<span class="pill ' + c + '">' + esc(s) + '</span>';
+}
+
+/* ---- Option B (page hosted outside Apps Script): fill these two values on the hosted copy.
+        Leave blank when this page is served by Apps Script itself. ---- */
+var CONFIG = {
+  apiUrl: '',   // Apps Script web app URL ending in /exec
+  clientId: ''  // Google OAuth "Web application" client ID, ending in .apps.googleusercontent.com
+};
+var HOSTED = !(window.google && google.script && google.script.run);
+var TOKEN = null, WAITING = [], GIS = null, SIGNIN_MSG = '';
+
+function jwtExp(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { return 0; } }
+/** Expiry is only read here to know when to ask again; the server verifies the token itself. */
+function validToken() {
+  if (!TOKEN) { try { TOKEN = sessionStorage.getItem('ka_idt'); } catch (e) {} }
+  if (TOKEN && jwtExp(TOKEN) * 1000 > Date.now() + 60000) return TOKEN;
+  dropToken(); return null;
+}
+function dropToken() { TOKEN = null; try { sessionStorage.removeItem('ka_idt'); } catch (e) {} }
+function getToken() {
+  var t = validToken(); if (t) return Promise.resolve(t);
+  return new Promise(function (res) { WAITING.push(res); showSignIn(); });
+}
+function onCredential(r) {
+  TOKEN = r.credential; try { sessionStorage.setItem('ka_idt', TOKEN); } catch (e) {}
+  $('signin').style.display = 'none';
+  var w = WAITING; WAITING = []; w.forEach(function (f) { f(TOKEN); });
+}
+function loadGis() {
+  return GIS = GIS || new Promise(function (res, rej) {
+    var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = function () { google.accounts.id.initialize({ client_id: CONFIG.clientId, callback: onCredential, auto_select: true, cancel_on_tap_outside: false, use_fedcm_for_prompt: true }); res(); };
+    sc.onerror = function () { GIS = null; rej(new Error('Could not load Google sign-in. Check your internet connection and refresh.')); };
+    document.head.appendChild(sc);
+  });
+}
+function showSignIn() {
+  $('signin').style.display = 'flex'; $('signinMsg').textContent = SIGNIN_MSG; SIGNIN_MSG = '';
+  loadGis().then(function () {
+    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill' });
+    google.accounts.id.prompt(); // returning users are usually signed in again silently
+  }).catch(function (e) { $('signinMsg').textContent = e.message; });
+}
+function signOut() {
+  dropToken();
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  location.reload();
+}
+
+/** Server call. Retries only on network/transport failure; the server makes clock-in/out idempotent, so a retry cannot double-record. */
+function call(action, args, retries) {
+  retries = retries || 0;
+  return new Promise(function (resolve, reject) {
+    var resigned = false;
+    var done = function (r) {
+      if (r && r.ok) return resolve(r.data);
+      if (r && r.signIn && HOSTED && !resigned) { resigned = true; dropToken(); SIGNIN_MSG = r.error; return attempt(0); } // one fresh sign-in, then give up
+      reject(new Error(r ? r.error : 'No response'));
+    };
+    var failed = function (n) {
+      if (n < retries) { toast('Connection problem — retrying…', true); setTimeout(function () { attempt(n + 1); }, 2000 * (n + 1)); }
+      else reject(new Error('Connection problem. Check your internet and try again. Your earlier tap may already have been saved — refresh to check.'));
+    };
+    var attempt = function (n) {
+      if (!HOSTED) return google.script.run.withSuccessHandler(done).withFailureHandler(function () { failed(n); }).api(action, args || {});
+      getToken().then(function (tok) {
+        // text/plain keeps this a "simple" cross-site request, which Apps Script accepts without a CORS preflight
+        return fetch(CONFIG.apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, args: args || {}, idToken: tok }) })
+          .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); });
+      }).then(done, function () { failed(n); });
+    };
+    attempt(0);
+  });
+}
+function act(btn, action, args, retries) {
+  if (btn) btn.disabled = true;
+  return call(action, args, retries).then(function (d) { toast(d && d.message || 'Saved'); OFFICE = null; show(TAB); return d; })
+    .catch(function (e) { toast(e.message, true); if (btn) btn.disabled = false; });
+}
+function table(rows, cols, actions) {
+  if (!rows.length) return '<p class="muted">Nothing here.</p>';
+  var h = '<div class="scroll"><table><tr>' + cols.map(function (c) { return '<th>' + esc(c[0]) + '</th>'; }).join('') + (actions ? '<th></th>' : '') + '</tr>';
+  rows.forEach(function (r, i) {
+    h += '<tr>' + cols.map(function (c) { var v = typeof c[1] === 'function' ? c[1](r) : esc(r[c[1]]); return '<td>' + v + '</td>'; }).join('') + (actions ? '<td class="row">' + actions(r, i) + '</td>' : '') + '</tr>';
+  });
+  return h + '</table></div>';
+}
+function office() { return OFFICE ? Promise.resolve(OFFICE) : call('officeData').then(function (d) { OFFICE = d; return d; }); }
+function staffName(id) { var s = (OFFICE && OFFICE.staff || []).filter(function (x) { return x.StaffID === id; })[0]; return s ? s.Name : id; }
+function formData(f) { var o = {}; new FormData(f).forEach(function (v, k) { o[k] = v; }); return o; }
+
+/* ---------------- Boot & tabs ---------------- */
+var TABS = {
+  'My Shifts': { need: 'staff', fn: viewMyShifts }, 'My Earnings': { need: 'staff', fn: viewEarnings },
+  'Dashboard': { need: 'MANAGEMENT', fn: viewDashboard },
+  'Requests': { need: 'office', fn: viewRequests }, 'Shifts': { need: 'office', fn: viewShifts }, 'Attendance': { need: 'office', fn: viewAttendance },
+  'Procedures': { need: 'office', fn: viewProcedures }, 'Payroll': { need: 'office', fn: viewPayroll }, 'Payments': { need: 'office', fn: viewPayments },
+  'Staff': { need: 'office', fn: viewStaff }, 'QR & Links': { need: 'office', fn: viewQr },
+  'Settings': { need: 'MANAGEMENT', fn: viewSettings }, 'Audit Log': { need: 'MANAGEMENT', fn: viewAudit }
+};
+function allowed(t) { var n = TABS[t].need; return n === 'staff' ? !!ME.staff : n === 'office' ? ME.role !== 'STAFF' : ME.role === n; }
+function show(t) {
+  TAB = t;
+  $('tabs').innerHTML = Object.keys(TABS).filter(allowed).map(function (k) { return '<button class="' + (k === t ? 'on' : '') + '" onclick="show(\'' + k + '\')">' + k + '</button>'; }).join('');
+  $('app').innerHTML = '<div class="card muted">Loading…</div>';
+  TABS[t].fn().catch(function (e) { $('app').innerHTML = '<div class="card"><b>Could not load.</b><p>' + esc(e.message) + '</p><button class="btn" onclick="show(TAB)">Try again</button></div>'; });
+}
+function boot() {
+  if (HOSTED && (!CONFIG.apiUrl || !CONFIG.clientId)) {
+    $('who').textContent = 'Not configured';
+    $('app').innerHTML = '<div class="card"><h3>Setup needed</h3><p>This page needs the app address and Google sign-in client ID (CONFIG in index.html). Contact the clinic admin.</p></div>';
+    return;
+  }
+  call('me').then(function (me) {
+    ME = me;
+    $('who').textContent = (me.staff ? me.staff.Name + ' · ' + me.categories[me.staff.Category] : me.email) + ' · ' + me.role + (me.live ? '' : ' · TEST MODE');
+    if (HOSTED) $('out').style.display = '';
+    show(me.staff ? 'My Shifts' : me.role === 'MANAGEMENT' ? 'Dashboard' : 'Requests');
+  }).catch(function (e) {
+    $('who').textContent = 'Not signed in';
+    if (HOSTED) $('out').style.display = '';
+    $('app').innerHTML = '<div class="card"><h3>Access not available</h3><p>' + esc(e.message) + '</p><p class="muted">Use the Google account the clinic registered for you. Never share your account.</p>' + (HOSTED ? '<button class="btn" onclick="signOut()">Sign in with a different account</button>' : '') + '</div>';
+  });
+}
+boot();
+
+/* ---------------- Locum staff ---------------- */
+function viewMyShifts() {
+  return call('myData').then(function (d) {
+    var now = new Date(), html = '', upcoming = d.shifts.filter(function (s) { return (s.shift.Status === 'Confirmed' && endOf(s.shift) > now) || (s.attendance && s.attendance.ClockIn && !s.attendance.ClockOut); });
+    var history = d.shifts.filter(function (s) { return upcoming.indexOf(s) < 0; });
+    html += '<div class="card"><h3>Active & upcoming shifts</h3>' + (upcoming.length ? '' : '<p class="muted">No confirmed shifts.</p>') + '</div>';
+    upcoming.reverse().forEach(function (x) { html += shiftCard(x, now); });
+    html += '<div class="card"><h3>Attendance history</h3>' + table(history, [
+      ['Date', function (x) { return esc(x.shift.Date); }], ['Shift', function (x) { return esc(x.shift.Start + '–' + x.shift.End); }],
+      ['In', function (x) { return hm(x.attendance && x.attendance.ClockIn); }], ['Out', function (x) { return hm(x.attendance && x.attendance.ClockOut); }],
+      ['Late/Early', function (x) { return x.attendance ? (x.attendance.LateMin || 0) + ' / ' + (x.attendance.EarlyMin || 0) + ' min' : ''; }],
+      ['Status', function (x) { return pill(x.attendance ? x.attendance.Status : x.shift.Status); }],
+      ['Requests', function (x) { return x.requests.map(function (q) { return esc(q.Type.replace('_', ' ')) + ' ' + pill(q.Status) + (q.Status === 'Approved' && q.Type === 'OVERTIME' ? ' ' + q.ApprovedMinutes + 'm' : ''); }).join('<br>') + (x.procedures.length ? '<br>Procedures: ' + x.procedures.filter(function (p) { return p.Status === 'Verified'; }).length + '/' + x.procedures.length + ' verified' : ''); }]
+    ]) + '</div>';
+    $('app').innerHTML = html;
+  });
+}
+function shiftCard(x, now) {
+  var s = x.shift, a = x.attendance || {}, id = esc(s.ShiftID), btns = '';
+  if (s.Status === 'Confirmed' && !a.ClockIn) btns += '<button class="btn big" onclick="clock(this,\'clockIn\',\'' + id + '\')">Clock In</button>';
+  if (a.ClockIn && !a.ClockOut) btns += '<button class="btn big warn" onclick="clock(this,\'clockOut\',\'' + id + '\',\'' + s.Date + '\',\'' + s.Start + '\',\'' + s.End + '\')">Clock Out</button>';
+  if (a.ClockIn && !x.requests.some(function (q) { return q.Type === 'BREAK_EXCEPTION'; }) && Number(s.BreakMinutes) > 0)
+    btns += '<button class="btn sec" onclick="breakEx(this,\'' + id + '\')">I could not take my break</button>';
+  if (a.ClockIn && ME.staff.Category === 'DOCTOR') btns += '<button class="btn sec" onclick="addProc(this,\'' + id + '\')">+ Procedure</button>';
+  return '<div class="card"><div class="row" style="justify-content:space-between"><h3>' + esc(s.Date) + (x.isToday ? ' · Today' : '') + '</h3>' + pill(a.Status || s.Status) + '</div>' +
+    '<div class="big-time">' + esc(s.Start) + ' – ' + esc(s.End) + '</div><div class="muted">' + esc(s.ShiftID) + ' · ' + esc(s.DayType) + ' · ' + esc(s.BreakMinutes) + ' min unpaid break</div>' +
+    (a.ClockIn ? '<p>In: <b>' + hm(a.ClockIn) + '</b>' + (a.LateMin > 0 ? ' (' + a.LateMin + ' min late)' : '') + (a.ClockOut ? ' · Out: <b>' + hm(a.ClockOut) + '</b>' : '') + '</p>' : '') +
+    x.requests.map(function (q) { return '<div class="muted">' + esc(q.Type.replace('_', ' ')) + ': ' + pill(q.Status) + '</div>'; }).join('') +
+    (x.procedures.length ? '<div class="muted">Procedures: ' + x.procedures.map(function (p) { return esc(p.Reference) + ' ' + pill(p.Status); }).join(' ') + '</div>' : '') +
+    '<div class="row" style="margin-top:10px">' + btns + '</div></div>';
+}
+function endOf(s) { var e = new Date(s.Date + 'T' + s.End + ':00+08:00'); return s.End <= s.Start ? new Date(e.getTime() + 86400000) : e; }
+function clock(btn, action, shiftId, date, start, end) {
+  var args = { shiftId: shiftId };
+  if (action === 'clockOut') {
+    if (Date.now() > endOf({ Date: date, Start: start, End: end }).getTime() + 60000) {
+      var r = prompt('You are past your scheduled end. Overtime is paid only if management approves it. Reason for working late:');
+      if (r === null) return; args.otReason = r;
+    } else if (!confirm('Clock out now? Leaving before ' + end + ' reduces your payable time.')) return;
+  }
+  act(btn, action, args, 3);
+}
+function breakEx(btn, id) { var r = prompt('Why could you not take your break? (clinical workload, etc.)'); if (r) act(btn, 'requestBreakException', { shiftId: id, reason: r }, 2); }
+function addProc(btn, id) {
+  var ref = prompt('Procedure reference (clinic procedure/visit number). Do NOT enter patient name or IC.'); if (!ref) return;
+  var cat = prompt('Procedure category (e.g. Suturing, Wound dressing, I&D):'); if (!cat) return;
+  act(btn, 'submitProcedure', { shiftId: id, reference: ref, category: cat }, 2);
+}
+function viewEarnings() {
+  return call('myData').then(function (d) {
+    $('app').innerHTML = '<div class="card"><h3>My earnings</h3><p class="muted">Amounts appear after payroll is prepared. "Paid" means the bank transfer was completed and verified.</p>' +
+      table(d.payroll, [['Period', function (p) { return esc(p.PeriodStart + ' → ' + p.PeriodEnd); }], ['Shifts', function (p) { return String(p.ShiftIDs).split(',').length; }],
+        ['Base', function (p) { return rm(p.BaseAmount); }], ['Overtime', function (p) { return rm(p.OTAmount); }], ['Procedures', function (p) { return rm(p.ProcedureAmount); }],
+        ['Total', function (p) { return '<b>' + rm(p.TotalPayable) + '</b>'; }], ['Status', function (p) { return pill(p.Status) + (p.Mode === 'TEST' ? ' <span class="pill">TEST</span>' : ''); }],
+        ['Payment', function (p) { return p.payment ? pill(p.payment.PaymentStatus) + (p.payment.PaymentDate ? '<br>' + esc(p.payment.PaymentDate) + ' · ' + esc(p.payment.BankRef) : '') : ''; }]]) + '</div>';
+  });
+}
+
+/* ---------------- Admin & management ---------------- */
+function viewRequests() {
+  return office().then(function (d) {
+    var list = d.requests.slice().reverse().sort(function (a, b) { return /^Pending/.test(b.Status) - /^Pending/.test(a.Status); });
+    $('app').innerHTML = '<div class="card"><h3>Overtime, break exceptions & corrections</h3><p class="muted">Admin reviews and recommends; management gives the final decision. The same person cannot do both.</p>' +
+      table(list, [['Request', function (q) { return esc(q.RequestID) + '<br><span class="muted">' + esc(q.Type.replace('_', ' ')) + '</span>'; }],
+        ['Staff / shift', function (q) { return esc(staffName(q.StaffID)) + '<br><span class="muted">' + esc(q.ShiftID) + '</span>'; }],
+        ['Minutes', function (q) { return q.Type === 'OVERTIME' ? esc(q.RequestedMinutes) + (q.ApprovedMinutes !== '' ? ' → ' + esc(q.ApprovedMinutes) : '') : q.Type === 'BREAK_EXCEPTION' ? esc(q.RequestedMinutes) + ' (break)' : esc(q.Payload ? dt(JSON.parse(q.Payload).clockIn) + ' → ' + dt(JSON.parse(q.Payload).clockOut) : ''); }],
+        ['Reason', 'Reason'], ['Admin', function (q) { return q.AdminRecommendation ? esc(q.AdminRecommendation) + '<br><span class="muted">' + esc(q.AdminBy) + ' ' + esc(q.AdminNote) + '</span>' : ''; }],
+        ['Status', function (q) { return pill(q.Status) + (q.DecidedBy ? '<br><span class="muted">' + esc(q.DecidedBy) + '</span>' : ''); }]],
+        function (q) {
+          var id = esc(q.RequestID), b = '';
+          if (q.Status === 'Pending Admin Review') b += '<button class="btn sm" onclick="rec(this,\'' + id + '\',\'Approve\',\'' + q.Type + '\',' + Number(q.RequestedMinutes) + ')">Recommend approve</button><button class="btn sm sec" onclick="rec(this,\'' + id + '\',\'Reject\')">Recommend reject</button>';
+          if (q.Status === 'Pending Management Approval' && ME.role === 'MANAGEMENT') b += '<button class="btn sm" onclick="dec(this,\'' + id + '\',true,\'' + q.Type + '\',\'' + esc(q.ApprovedMinutes) + '\')">Approve</button><button class="btn sm warn" onclick="dec(this,\'' + id + '\',false)">Reject</button>';
+          return b;
+        }) + '</div>';
+  });
+}
+function rec(btn, id, r, type, mins) {
+  var args = { requestId: id, recommendation: r };
+  if (r === 'Approve' && type === 'OVERTIME') { var m = prompt('Minutes to recommend (0–' + mins + '):', mins); if (m === null) return; args.minutes = m; }
+  var n = prompt('Note (optional):', ''); if (n === null) return; args.note = n;
+  act(btn, 'recommend', args);
+}
+function dec(btn, id, approve, type, mins) {
+  var args = { requestId: id, approve: approve };
+  if (approve && type === 'OVERTIME') { var m = prompt('Minutes to approve (partial approval allowed):', mins); if (m === null) return; args.minutes = m; }
+  var n = prompt(approve ? 'Note (optional):' : 'Reason for rejection:', ''); if (n === null) return; args.note = n;
+  act(btn, 'decide', args);
+}
+
+function viewShifts() {
+  return office().then(function (d) {
+    var active = d.staff.filter(function (s) { return s.Status === 'Active'; });
+    var html = '<div class="card"><h3>Create shift</h3><form class="grid" id="fShift">' +
+      '<div><label>Staff</label><select name="staffId" id="shStaff" onchange="tplOptions()">' + active.map(function (s) { return '<option value="' + esc(s.StaffID) + '" data-cat="' + esc(s.Category) + '">' + esc(s.Name) + ' (' + esc(s.Category) + ')</option>'; }).join('') + '</select></div>' +
+      '<div><label>Date</label><input type="date" name="date" required value="' + today() + '"></div>' +
+      '<div><label>Template</label><select name="templateId" id="shTpl" onchange="customToggle()"></select></div>' +
+      '<div class="cust"><label>Custom start</label><input type="time" name="start"></div><div class="cust"><label>Custom end</label><input type="time" name="end"></div>' +
+      '<div><label>Unpaid break (min)</label><input type="number" name="breakMinutes" min="0" placeholder="default"></div>' +
+      '<div><label>Status</label><select name="status"><option>Confirmed</option><option>Offered</option><option>Draft</option></select></div>' +
+      '<div><button class="btn" type="submit">Create</button></div></form></div>';
+    var list = d.shifts.slice().sort(function (a, b) { return (b.Date + b.Start).localeCompare(a.Date + a.Start); });
+    html += '<div class="card"><h3>Schedule (last 90 days & upcoming)</h3>' + table(list, [['Date', 'Date'], ['Time', function (s) { return esc(s.Start + '–' + s.End); }], ['Staff', 'StaffName'], ['Role', 'Category'], ['Day', 'DayType'], ['Status', function (s) { return pill(s.Status); }], ['ID', 'ShiftID']],
+      function (s) {
+        var next = { Draft: ['Offered', 'Confirmed', 'Cancelled'], Offered: ['Confirmed', 'Cancelled'], Confirmed: ['Cancelled'] }[s.Status] || [];
+        return next.map(function (n) { return '<button class="btn sm ' + (n === 'Cancelled' ? 'warn' : 'sec') + '" onclick="if(confirm(\'Mark ' + n + '?\'))act(this,\'setShiftStatus\',{shiftId:\'' + esc(s.ShiftID) + '\',status:\'' + n + '\'})">' + n + '</button>'; }).join('') +
+          (s.Status !== 'Cancelled' ? waLink(s) : '');
+      }) + '</div>';
+    $('app').innerHTML = html;
+    tplOptions();
+    $('fShift').onsubmit = function (e) { e.preventDefault(); var o = formData(this); if (o.templateId) { delete o.start; delete o.end; } act(this.querySelector('button'), 'createShift', o); };
+  });
+}
+function tplOptions() {
+  var sel = $('shStaff'); if (!sel || !sel.selectedOptions[0]) return;
+  var cat = sel.selectedOptions[0].getAttribute('data-cat');
+  $('shTpl').innerHTML = OFFICE.templates.filter(function (t) { return t.Category === cat; }).map(function (t) { return '<option value="' + esc(t.TemplateID) + '">' + esc(t.Name + ' ' + t.Start + '–' + t.End) + '</option>'; }).join('') + '<option value="">Custom times…</option>';
+  customToggle();
+}
+function customToggle() { var c = !$('shTpl').value; Array.prototype.forEach.call(document.querySelectorAll('.cust'), function (el) { el.style.display = c ? '' : 'none'; }); }
+function waPhone(p) { p = String(p || '').replace(/\D/g, ''); return p[0] === '0' ? '6' + p : p; }
+function waLink(s) {
+  var st = OFFICE.staff.filter(function (x) { return x.StaffID === s.StaffID; })[0]; if (!st || !st.Phone) return '';
+  var msg = 'Klinik Akasia shift ' + (s.Status === 'Confirmed' ? 'confirmed' : 'offer') + ': ' + s.Date + ' ' + s.Start + '-' + s.End + ' (' + s.ShiftID + '). Clock in/out with your registered Google account: ' + ME.appUrl;
+  return '<a class="btn sm sec" target="_blank" rel="noopener" href="https://wa.me/' + waPhone(st.Phone) + '?text=' + encodeURIComponent(msg) + '">WhatsApp</a>';
+}
+
+function viewAttendance() {
+  return office().then(function (d) {
+    var shifts = {}; d.shifts.forEach(function (s) { shifts[s.ShiftID] = s; });
+    var list = d.attendance.slice().reverse().sort(function (a, b) { return /Missing/.test(b.Status) - /Missing/.test(a.Status); });
+    $('app').innerHTML = '<div class="card"><h3>Attendance correction</h3><p class="muted">Corrections go to management for authorisation and are logged. Staff cannot change their own times.</p><form class="grid" id="fCor">' +
+      '<div><label>Shift</label><select name="shiftId">' + d.shifts.filter(function (s) { return s.Status !== 'Cancelled' && s.Date <= today(); }).sort(function (a, b) { return b.Date.localeCompare(a.Date); }).map(function (s) { return '<option value="' + esc(s.ShiftID) + '">' + esc(s.Date + ' ' + s.Start + ' ' + s.StaffName) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Actual clock-in</label><input type="datetime-local" name="clockIn" required></div><div><label>Actual clock-out</label><input type="datetime-local" name="clockOut" required></div>' +
+      '<div><label>Reason / evidence</label><input name="reason" required></div><div><button class="btn">Send to management</button></div></form></div>' +
+      '<div class="card"><h3>Attendance records</h3>' + table(list, [['Shift', function (a) { var s = shifts[a.ShiftID]; return s ? esc(s.Date + ' ' + s.Start + '–' + s.End) + '<br><span class="muted">' + esc(a.ShiftID) + '</span>' : esc(a.ShiftID); }],
+        ['Staff', function (a) { return esc(staffName(a.StaffID)); }], ['In', function (a) { return dt(a.ClockIn); }], ['Out', function (a) { return dt(a.ClockOut); }],
+        ['Late', 'LateMin'], ['Early', 'EarlyMin'], ['Extra', 'ExtraMin'], ['Status', function (a) { return pill(a.Status); }]]) + '</div>';
+    $('fCor').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'correctAttendance', formData(this)); };
+  });
+}
+
+function viewProcedures() {
+  return office().then(function (d) {
+    var list = d.procedures.slice().reverse().sort(function (a, b) { return (b.Status === 'Pending') - (a.Status === 'Pending'); });
+    $('app').innerHTML = '<div class="card"><h3>Doctor procedure claims</h3><p class="muted">RM per verified procedure is set in Settings. Only verified claims are paid. No patient identifiers are stored here.</p>' +
+      table(list, [['Reference', 'Reference'], ['Category', 'ProcCategory'], ['Doctor', function (p) { return esc(staffName(p.StaffID)); }], ['Shift', 'ShiftID'], ['Submitted', function (p) { return dt(p.SubmittedAt); }], ['Status', function (p) { return pill(p.Status) + (p.VerifiedBy ? '<br><span class="muted">' + esc(p.VerifiedBy) + '</span>' : ''); }]],
+        function (p) { return p.Status === 'Pending' ? '<button class="btn sm" onclick="act(this,\'verifyProcedure\',{procedureId:\'' + esc(p.ProcedureID) + '\',verified:true})">Verify</button><button class="btn sm warn" onclick="var n=prompt(\'Reason\');if(n)act(this,\'verifyProcedure\',{procedureId:\'' + esc(p.ProcedureID) + '\',verified:false,note:n})">Reject</button>' : ''; }) + '</div>';
+  });
+}
+
+function viewPayroll() {
+  return office().then(function (d) {
+    var first = today().slice(0, 8) + '01';
+    $('app').innerHTML = '<div class="card"><h3>Generate payroll</h3><p class="muted">Includes completed shifts in the period with no pending approvals or verifications. Shifts already in payroll are never paid twice.' + (ME.live ? '' : ' <b>TEST MODE:</b> records are marked TEST and staff are not emailed.') + '</p>' +
+      '<form class="grid" id="fGen"><div><label>From</label><input type="date" name="from" value="' + first + '"></div><div><label>To</label><input type="date" name="to" value="' + today() + '"></div><div><button class="btn">Generate</button></div></form><div id="genOut"></div></div>' +
+      '<div class="card"><h3>Payroll</h3>' + table(d.payroll.slice().reverse(), [['ID', function (p) { return esc(p.PayrollID) + (p.Mode === 'TEST' ? ' <span class="pill">TEST</span>' : ''); }], ['Staff', function (p) { return esc(p.StaffName) + '<br><span class="muted">' + esc(p.Category) + '</span>'; }],
+        ['Period', function (p) { return esc(p.PeriodStart + ' → ' + p.PeriodEnd); }], ['Hours', function (p) { return (Number(p.RegularMinutes) / 60).toFixed(2) + (Number(p.OTMinutes) ? ' + ' + (Number(p.OTMinutes) / 60).toFixed(2) + ' OT' : ''); }],
+        ['Base', function (p) { return rm(p.BaseAmount); }], ['OT', function (p) { return rm(p.OTAmount); }], ['Proc.', function (p) { return rm(p.ProcedureAmount) + ' (' + esc(p.ProcedureCount) + ')'; }],
+        ['Total', function (p) { return '<b>' + rm(p.TotalPayable) + '</b>'; }], ['Status', function (p) { return pill(p.Status) + (p.Note ? '<br><span class="muted">' + esc(p.Note) + '</span>' : ''); }],
+        ['Detail', function (p) { return snapshot(p); }]],
+        function (p) {
+          var id = esc(p.PayrollID), b = '';
+          if (p.Status === 'Pending Admin Review') b += '<button class="btn sm" onclick="act(this,\'submitPayroll\',{payrollId:\'' + id + '\'})">Submit to management</button>';
+          if (p.Status === 'Pending Management Approval' && ME.role === 'MANAGEMENT') b += '<button class="btn sm" onclick="if(confirm(\'Approve ' + rm(p.TotalPayable) + '?\'))act(this,\'decidePayroll\',{payrollId:\'' + id + '\',approve:true})">Approve</button><button class="btn sm warn" onclick="var n=prompt(\'Reason for rejection\');if(n)act(this,\'decidePayroll\',{payrollId:\'' + id + '\',approve:false,note:n})">Reject</button>';
+          if (/^Pending/.test(p.Status)) b += '<button class="btn sm sec" onclick="flag(this,\'' + id + '\',\'On Hold\')">Hold</button><button class="btn sm sec" onclick="flag(this,\'' + id + '\',\'Disputed\')">Dispute</button>';
+          if (p.Status === 'On Hold' || p.Status === 'Disputed') b += '<button class="btn sm" onclick="flag(this,\'' + id + '\',\'Resume\')">Resume</button>';
+          return b;
+        }) + '</div>';
+    $('fGen').onsubmit = function (e) {
+      e.preventDefault(); var btn = this.querySelector('button'); btn.disabled = true;
+      call('generatePayroll', formData(this)).then(function (r) {
+        OFFICE = null; show('Payroll'); setTimeout(function () { var o = $('genOut'); if (o) o.innerHTML = '<p><b>' + esc(r.message) + '</b></p>' + (r.skipped.length ? '<details open><summary>Skipped shifts</summary><ul>' + r.skipped.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>' : ''); }, 900);
+      }).catch(function (er) { toast(er.message, true); btn.disabled = false; });
+    };
+  });
+}
+function snapshot(p) {
+  try { var s = JSON.parse(p.Snapshot); } catch (e) { return ''; }
+  return '<details><summary>' + s.items.length + ' shift(s)</summary>' + table(s.items, [['Date', 'date'], ['Shift', function (i) { return esc(i.start + '–' + i.end); }], ['Day', 'dayType'], ['Rate', function (i) { return rm(i.rate); }],
+    ['In/Out', function (i) { return hm(i.clockIn) + '–' + hm(i.clockOut); }], ['Late/Early', function (i) { return i.lateMin + '/' + i.earlyMin; }], ['Break', function (i) { return i.breakWaived ? 'waived' : i.breakMin + 'm'; }],
+    ['Paid min', 'regularMin'], ['OT min', 'otMin'], ['Base', function (i) { return rm(i.base); }], ['OT', function (i) { return rm(i.ot); }], ['Proc.', function (i) { return i.procCount; }]]) + '</details>';
+}
+function flag(btn, id, f) { var n = prompt(f + ' — note (required):'); if (n) act(btn, 'flagPayroll', { payrollId: id, flag: f, note: n }); }
+
+function viewPayments() {
+  return office().then(function (d) {
+    var td = today();
+    $('app').innerHTML = '<div class="card"><h3>Payments (bank transfer)</h3><p class="muted">Admin records a completed transfer; a different person in management verifies it before it shows as Paid.</p>' +
+      table(d.payments.slice().reverse(), [['Payment', 'PaymentID'], ['Staff', 'StaffName'], ['Period', 'PaymentPeriod'], ['Total', function (p) { return '<b>' + rm(p.TotalPayable) + '</b>'; }],
+        ['Due', function (p) { return esc(p.DueDate) + (p.PaymentStatus !== 'Paid' && p.DueDate < td ? ' ' + pill('Overdue') : ''); }], ['Status', function (p) { return pill(p.PaymentStatus); }],
+        ['Transfer', function (p) { return p.BankRef ? esc(p.PaymentDate) + '<br>' + esc(p.BankRef) + '<br><span class="muted">by ' + esc(p.RecordedBy) + '</span>' : ''; }], ['Verified', 'VerifiedBy']],
+        function (p) {
+          var id = esc(p.PaymentID);
+          if (p.PaymentStatus === 'Pending') return '<button class="btn sm" onclick="payRec(this,\'' + id + '\')">Record transfer</button>';
+          if (p.PaymentStatus === 'Transfer Recorded' && ME.role === 'MANAGEMENT') return '<button class="btn sm" onclick="if(confirm(\'Confirm the transfer appears in the bank statement?\'))act(this,\'verifyPayment\',{paymentId:\'' + id + '\'})">Verify paid</button>';
+          return '';
+        }) + '</div>';
+  });
+}
+function payRec(btn, id) {
+  var d = prompt('Transfer date (YYYY-MM-DD):', today()); if (!d) return;
+  var r = prompt('Bank transfer reference number:'); if (!r) return;
+  act(btn, 'recordPayment', { paymentId: id, paymentDate: d, bankRef: r });
+}
+
+function viewStaff() {
+  return office().then(function (d) {
+    $('app').innerHTML = '<div class="card"><h3>Register locum</h3><form class="grid" id="fStaff">' +
+      '<div><label>Full name</label><input name="Name" required></div><div><label>Category</label><select name="Category"><option value="CA">Clinic Assistant</option><option value="NURSE_MA">Staff Nurse / MA</option><option value="DOCTOR">Locum Doctor</option></select></div>' +
+      '<div><label>Google account email (sign-in)</label><input type="email" name="Email" required></div><div><label>WhatsApp phone</label><input name="Phone" placeholder="0123456789"></div>' +
+      '<div><label>Bank name</label><input name="BankName"></div><div><label>Bank account no.</label><input name="BankAccount" inputmode="numeric"></div>' +
+      '<div><label>Notes (no IC / medical data)</label><input name="Notes"></div><div><button class="btn">Register</button></div></form></div>' +
+      '<div class="card"><h3>Staff registry</h3>' + table(d.staff, [['ID', 'StaffID'], ['Name', 'Name'], ['Category', 'Category'], ['Email', 'Email'], ['Phone', 'Phone'], ['Bank', function (s) { return esc(s.BankName) + (s.BankAccount ? ' ••••' + esc(String(s.BankAccount).slice(-4)) : ''); }], ['Status', function (s) { return pill(s.Status); }]],
+        function (s) { var n = s.Status === 'Active' ? 'Inactive' : 'Active'; return '<button class="btn sm sec" onclick="if(confirm(\'Set ' + n + '?\'))act(this,\'updateStaff\',{staffId:\'' + esc(s.StaffID) + '\',status:\'' + n + '\'})">Set ' + n + '</button><button class="btn sm sec" onclick="bank(this,\'' + esc(s.StaffID) + '\')">Bank details</button>'; }) + '</div>';
+    $('fStaff').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'registerStaff', formData(this)); };
+  });
+}
+function bank(btn, id) { var n = prompt('Bank name:'); if (n === null) return; var a = prompt('Account number:'); if (a === null) return; act(btn, 'updateStaff', { staffId: id, BankName: n, BankAccount: a }); }
+
+function viewQr() {
+  var url = ME.appUrl || '';
+  // shortcut: QR image is rendered by api.qrserver.com (it only receives the public app URL, no personal data); bundle a JS QR library if the clinic wants no third party.
+  $('app').innerHTML = '<div class="card"><h3>Attendance QR code</h3><p class="muted">Print and display at the clinic counter. The QR only opens the app; staff must still sign in with their own Google account, so the QR is not proof of identity.</p>' +
+    (url ? '<img class="qr" alt="QR code for the locum app" src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&data=' + encodeURIComponent(url) + '"><p><a href="' + esc(url) + '" target="_blank">' + esc(url) + '</a></p>' +
+      '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Klinik Akasia locum clock-in/out: ' + url + ' (sign in with your registered Google account)') + '">Share link on WhatsApp</a>'
+      : '<p>Set APP_URL in Settings first.</p>') + '</div>';
+  return Promise.resolve();
+}
+
+function viewDashboard(f) {
+  return call('dashboard', f || {}).then(function (d) {
+    var F = d.filters, max = Math.max.apply(null, Object.keys(d.byCategory).map(function (k) { return d.byCategory[k]; }).concat([1]));
+    var k = function (label, v) { return '<div class="kpi"><b>' + v + '</b><span>' + label + '</span></div>'; };
+    $('app').innerHTML = '<div class="card"><form class="grid" id="fDash">' +
+      '<div><label>From</label><input type="date" name="from" value="' + F.from + '"></div><div><label>To</label><input type="date" name="to" value="' + F.to + '"></div>' +
+      '<div><label>Staff</label><select name="staffId"><option value="">All</option>' + d.staff.map(function (s) { return '<option value="' + esc(s.StaffID) + '"' + (s.StaffID === F.staffId ? ' selected' : '') + '>' + esc(s.Name) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Role</label><select name="category"><option value="">All</option>' + ['CA', 'NURSE_MA', 'DOCTOR'].map(function (c) { return '<option' + (c === F.category ? ' selected' : '') + ' value="' + c + '">' + ME.categories[c] + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Payment status</label><select name="paymentStatus"><option value="">All</option>' + ['Pending', 'Transfer Recorded', 'Paid'].map(function (c) { return '<option' + (c === F.paymentStatus ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
+      '<div><button class="btn">Apply</button></div></form></div>' +
+      '<div class="kpis">' + k('Scheduled shifts', d.scheduledShifts) + k('Completed shifts', d.completedShifts) + k('Attendance to verify', d.pendingAttendance) +
+      k('Overtime approvals pending', d.pendingOvertime) + k('Break exceptions pending', d.pendingBreakExceptions) + k('Verified procedures', d.verifiedProcedures) +
+      k('Payroll awaiting approval', d.payrollPendingApproval + ' · ' + rm(d.payrollPendingApprovalAmount)) + k('Outstanding payments', rm(d.outstandingAmount) + (d.overduePayments ? ' · ' + d.overduePayments + ' overdue' : '')) +
+      k('Paid this month', rm(d.paidThisMonth)) + k('Locum expenditure (period)', rm(d.expenditure)) + '</div>' +
+      '<div class="card" style="margin-top:12px"><h3>Cost by role</h3>' + Object.keys(d.byCategory).map(function (c) { return '<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>' + ME.categories[c] + '</span><b>' + rm(d.byCategory[c]) + '</b></div><div class="bar" style="width:' + (100 * d.byCategory[c] / max) + '%"></div></div>'; }).join('') + '</div>' +
+      '<div class="card"><h3>Monthly locum expenditure</h3>' + table(Object.keys(d.byMonth).sort().map(function (m) { return { m: m, v: d.byMonth[m] }; }), [['Month', 'm'], ['Approved payroll', function (r) { return rm(r.v); }]]) + '</div>';
+    $('fDash').onsubmit = function (e) { e.preventDefault(); viewDashboard(formData(this)).catch(function (er) { toast(er.message, true); }); };
+  });
+}
+
+function viewSettings() {
+  return call('settingsData').then(function (d) {
+    $('app').innerHTML = '<div class="card"><h3>Policy settings</h3>' + table(d.settings, [['Setting', 'Key'], ['Value', function (s) { return '<b>' + esc(s.Value) + '</b>'; }], ['Notes', 'Notes']],
+        function (s) { return '<button class="btn sm sec" onclick="var v=prompt(\'' + esc(s.Key) + '\',\'' + esc(s.Value) + '\');if(v!==null)act(this,\'updateSetting\',{key:\'' + esc(s.Key) + '\',value:v})">Edit</button>'; }) + '</div>' +
+      '<div class="card"><h3>Hourly rates (history kept; new rates apply from their effective date)</h3><form class="grid" id="fRate">' +
+      '<div><label>Role</label><select name="category"><option>CA</option><option>NURSE_MA</option><option>DOCTOR</option></select></div><div><label>Day type</label><select name="dayType"><option>WEEKDAY</option><option>WEEKEND</option><option>PUBLIC_HOLIDAY</option></select></div>' +
+      '<div><label>RM / hour</label><input type="number" step="0.01" name="rate" required></div><div><label>Effective from</label><input type="date" name="effectiveFrom" required></div><div><button class="btn">Add rate</button></div></form>' +
+      table(d.rates.slice().sort(function (a, b) { return (a.Category + a.DayType + b.EffectiveFrom).localeCompare(b.Category + b.DayType + a.EffectiveFrom); }), [['Role', 'Category'], ['Day', 'DayType'], ['RM/h', function (r) { return rm(r.HourlyRate); }], ['From', 'EffectiveFrom'], ['Set by', 'SetBy']]) + '</div>' +
+      '<div class="card"><h3>Public holidays</h3><p class="muted">Shifts on these dates use PUBLIC_HOLIDAY rates. If none is set, those shifts are held out of payroll.</p><form class="grid" id="fHol"><div><label>Date</label><input type="date" name="date" required></div><div><label>Name</label><input name="name"></div><div><button class="btn">Add</button></div></form>' +
+      table(d.holidays, [['Date', 'Date'], ['Name', 'Name'], ['Added by', 'AddedBy']]) + '</div>';
+    $('fRate').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'setRate', formData(this)); };
+    $('fHol').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'addHoliday', formData(this)); };
+  });
+}
+function viewAudit() {
+  return call('auditLog').then(function (rows) {
+    $('app').innerHTML = '<div class="card"><h3>Audit log (latest 300)</h3>' + table(rows, [['Time', function (r) { return dt(r.Timestamp); }], ['Who', function (r) { return esc(r.Actor) + '<br><span class="muted">' + esc(r.Role) + '</span>'; }], ['Action', 'Action'], ['Record', function (r) { return esc(r.Entity + ' ' + r.EntityID); }], ['Details', function (r) { return '<code style="font-size:11px">' + esc(r.Details) + '</code>'; }]]) + '</div>';
+  });
+}
+</script>
+</body>
+</html>
