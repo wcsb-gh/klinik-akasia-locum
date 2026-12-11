@@ -90,8 +90,8 @@ function pill(s) {
 /* ---- Option B (page hosted outside Apps Script): fill these two values on the hosted copy.
         Leave blank when this page is served by Apps Script itself. ---- */
 var CONFIG = {
-  apiUrl: '',   // Apps Script web app URL ending in /exec
-  clientId: ''  // Google OAuth "Web application" client ID, ending in .apps.googleusercontent.com
+  apiUrl: 'https://script.google.com/macros/s/AKfycbxgGjBl5zM-dKrfW4Appw7XUl9xu9OBzek4A6nrmVHc62bGmRzOmlEh9PzwT66Nqky1vg/exec',   // Apps Script web app URL ending in /exec
+  clientId: '710088071041-2vorgsn82t161muicacr8mgl35ro0q3n.apps.googleusercontent.com'  // Google OAuth "Web application" client ID, ending in .apps.googleusercontent.com
 };
 var HOSTED = !(window.google && google.script && google.script.run);
 var TOKEN = null, WAITING = [], GIS = null, SIGNIN_MSG = '';
