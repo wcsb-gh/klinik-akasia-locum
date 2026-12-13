@@ -1,4 +1,4 @@
-# Klinik Akasia — Locum app sign-in page
+# LOCUM-IQ · Klinik Akasia — Locum app sign-in page
 
 Static "Sign in with Google" page for the Klinik Akasia locum system (Wellthy Care Sdn Bhd).
 Served by GitHub Pages. It holds **no secrets and no staff data**: all data and rules live in the
