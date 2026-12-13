@@ -57,6 +57,8 @@
   .modal .logo { display:block; width:100%; max-width:300px; height:auto; margin:4px auto 8px; }
   .modal .brand { background:var(--teal); color:#fff; font-size:21px; padding:4px 14px; margin:0 0 6px; }
   .linkbtn { background:none; border:0; color:#fff; text-decoration:underline; font-size:12px; padding:0; margin-left:8px; cursor:pointer; }
+  .geo { border:1px dashed var(--teal); border-radius:10px; padding:10px; margin-top:10px; font-size:14px; background:#f8fffd; }
+  .geo .ok { color:var(--green); } .geo .bad { color:var(--red); }
   img.qr { width:240px; height:240px; border:8px solid #fff; border-radius:8px; background:#fff; }
 </style>
 </head>
@@ -151,7 +153,7 @@ function call(action, args, retries) {
     var done = function (r) {
       if (r && r.ok) return resolve(r.data);
       if (r && r.signIn && HOSTED && !resigned) { resigned = true; dropToken(); SIGNIN_MSG = r.error; return attempt(0); } // one fresh sign-in, then give up
-      reject(new Error(r ? r.error : 'No response'));
+      var err = new Error(r ? r.error : 'No response'); if (r && r.geo) err.geo = r.geo; reject(err);
     };
     var failed = function (n) {
       if (n < retries) { toast('Connection problem — retrying…', true); setTimeout(function () { attempt(n + 1); }, 2000 * (n + 1)); }
@@ -191,7 +193,7 @@ var TABS = {
   'Dashboard': { need: 'MANAGEMENT', fn: viewDashboard },
   'Requests': { need: 'office', fn: viewRequests }, 'Shifts': { need: 'office', fn: viewShifts }, 'Attendance': { need: 'office', fn: viewAttendance },
   'Procedures': { need: 'office', fn: viewProcedures }, 'Payroll': { need: 'office', fn: viewPayroll }, 'Payments': { need: 'office', fn: viewPayments },
-  'Staff': { need: 'office', fn: viewStaff }, 'QR & Links': { need: 'office', fn: viewQr },
+  'GPS Log': { need: 'office', fn: viewGeoLog }, 'Staff': { need: 'office', fn: viewStaff }, 'QR & Links': { need: 'office', fn: viewQr },
   'Settings': { need: 'MANAGEMENT', fn: viewSettings }, 'Audit Log': { need: 'MANAGEMENT', fn: viewAudit }
 };
 function allowed(t) { var n = TABS[t].need; return n === 'staff' ? !!ME.staff : n === 'office' ? ME.role !== 'STAFF' : ME.role === n; }
@@ -235,6 +237,8 @@ function viewMyShifts() {
       ['Requests', function (x) { return x.requests.map(function (q) { return esc(q.Type.replace('_', ' ')) + ' ' + pill(q.Status) + (q.Status === 'Approved' && q.Type === 'OVERTIME' ? ' ' + q.ApprovedMinutes + 'm' : ''); }).join('<br>') + (x.procedures.length ? '<br>Procedures: ' + x.procedures.filter(function (p) { return p.Status === 'Verified'; }).length + '/' + x.procedures.length + ' verified' : ''); }]
     ]) + '</div>';
     $('app').innerHTML = html;
+    if (geoOn() && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' })
+      .then(function (p) { GEO_PERM = p.state; geoPaintAll(); p.onchange = function () { GEO_PERM = p.state; geoPaintAll(); }; }, function () {});
   });
 }
 function shiftCard(x, now) {
@@ -249,7 +253,7 @@ function shiftCard(x, now) {
     (a.ClockIn ? '<p>In: <b>' + hm(a.ClockIn) + '</b>' + (a.LateMin > 0 ? ' (' + a.LateMin + ' min late)' : '') + (a.ClockOut ? ' · Out: <b>' + hm(a.ClockOut) + '</b>' : '') + '</p>' : '') +
     x.requests.map(function (q) { return '<div class="muted">' + esc(q.Type.replace('_', ' ')) + ': ' + pill(q.Status) + '</div>'; }).join('') +
     (x.procedures.length ? '<div class="muted">Procedures: ' + x.procedures.map(function (p) { return esc(p.Reference) + ' ' + pill(p.Status); }).join(' ') + '</div>' : '') +
-    '<div class="row" style="margin-top:10px">' + btns + '</div></div>';
+    '<div class="row" style="margin-top:10px">' + btns + '</div>' + (geoOn() && ((s.Status === 'Confirmed' && !a.ClockIn) || (a.ClockIn && !a.ClockOut)) ? geoPanel(s.ShiftID) : '') + '</div>';
 }
 function endOf(s) { var e = new Date(s.Date + 'T' + s.End + ':00+08:00'); return s.End <= s.Start ? new Date(e.getTime() + 86400000) : e; }
 function clock(btn, action, shiftId, date, start, end) {
@@ -260,7 +264,77 @@ function clock(btn, action, shiftId, date, start, end) {
       if (r === null) return; args.otReason = r;
     } else if (!confirm('Clock out now? Leaving before ' + end + ' reduces your payable time.')) return;
   }
-  act(btn, action, args, 3);
+  if (!geoOn()) return act(btn, action, args, 3);
+  var type = action === 'clockIn' ? 'CLOCK_IN' : 'CLOCK_OUT';
+  btn.disabled = true; GEO[shiftId] = { busy: true }; geoPaint(shiftId);
+  gpsRead().then(function (g) {
+    GEO[shiftId] = geoPreview(g); geoPaint(shiftId);
+    args.gps = g; args.key = tapKey(); // one key per tap: a network retry of this tap is recognised by the server
+    return call(action, args, 3).then(function (d) { toast(d && d.message || 'Saved'); delete GEO[shiftId]; OFFICE = null; show(TAB); }, function (e) {
+      btn.disabled = false; toast(e.message, true);
+      var p = GEO[shiftId] || {};
+      if (e.geo) {
+        if (e.geo.distanceM !== '' && e.geo.distanceM != null) p.distance = Number(e.geo.distanceM);
+        p.verdict = e.message; p.ok = false; p.eventId = e.geo.eventId; p.overrideType = ME.geo.mode === 'ENFORCE' ? type : '';
+      } else { p.verdict = e.message; p.ok = false; }
+      GEO[shiftId] = p; geoPaint(shiftId);
+    });
+  });
+}
+
+/* ---------------- GPS (display only: the server recomputes distance and decides) ---------------- */
+var GEO = {}, GEO_PERM = '';
+var GEO_ERR = {
+  PERMISSION_DENIED: 'Sila aktifkan kebenaran lokasi untuk merekod kehadiran.',
+  POSITION_UNAVAILABLE: 'Lokasi tidak dapat dikesan. Hidupkan Lokasi/GPS telefon dan cuba semula.',
+  TIMEOUT: 'Lokasi mengambil masa terlalu lama. Sila cuba semula.',
+  UNSUPPORTED: 'Pelayar ini tidak dapat memberi lokasi. Buka pautan dalam Chrome atau Safari.'
+};
+function geoOn() { return !!(ME && ME.geo && ME.geo.mode !== 'OFF'); }
+function tapKey() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'k' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
+function gpsRead() {
+  return new Promise(function (resolve) {
+    if (!window.isSecureContext || !navigator.geolocation) return resolve({ error: 'UNSUPPORTED' });
+    navigator.geolocation.getCurrentPosition(function (p) {
+      resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, timestamp: Number(p.timestamp), sentAt: Date.now() });
+    }, function (e) { resolve({ error: e.code === 1 ? 'PERMISSION_DENIED' : e.code === 3 ? 'TIMEOUT' : 'POSITION_UNAVAILABLE' }); },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+function distM(a1, o1, a2, o2) { var r = Math.PI / 180, h = Math.pow(Math.sin((a2 - a1) * r / 2), 2) + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.pow(Math.sin((o2 - o1) * r / 2), 2); return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h))); }
+function geoPreview(g) {
+  if (g.error) { if (g.error === 'PERMISSION_DENIED') GEO_PERM = 'denied'; return { verdict: GEO_ERR[g.error], ok: false }; }
+  var site = ME.geo.site, o = { accuracy: g.accuracy };
+  if (!site) return o;
+  o.distance = distM(site.lat, site.lng, g.lat, g.lng);
+  if (g.accuracy > ME.geo.maxAccuracyM) { o.verdict = 'Ketepatan GPS tidak mencukupi. Sila cuba semula.'; o.ok = false; }
+  else if (o.distance <= site.radiusM) { o.verdict = 'Dalam kawasan klinik — kehadiran dibenarkan.'; o.ok = true; }
+  else { o.verdict = 'Di luar kawasan klinik yang dibenarkan.'; o.ok = false; }
+  return o;
+}
+function geoPanel(id) {
+  var g = GEO[id] || {}, site = ME.geo.site, eid = esc(id);
+  var perm = { granted: 'Dibenarkan', denied: 'Ditolak — benarkan Lokasi untuk laman ini dalam tetapan pelayar/telefon', prompt: 'Akan diminta semasa anda tekan' }[GEO_PERM] || 'Akan diminta semasa anda tekan';
+  return '<div class="geo" id="geo-' + eid + '"><div><b>Semakan lokasi GPS</b>' + (ME.geo.mode === 'MONITOR' ? ' <span class="pill info">Mod pemantauan</span>' : '') + '</div>' +
+    (site ? '' : '<div class="bad">Lokasi klinik belum dikonfigurasi. Hubungi admin.</div>') +
+    '<div class="muted">Kebenaran lokasi: ' + esc(perm) + '</div>' +
+    (g.busy ? '<div>Mendapatkan lokasi… sila tunggu</div>' : '') +
+    (g.accuracy != null ? '<div>Ketepatan GPS: ±' + Math.round(g.accuracy) + ' m (had ' + ME.geo.maxAccuracyM + ' m)</div>' : '') +
+    (g.distance != null && site ? '<div>Jarak dari ' + esc(site.name) + ': ' + Math.round(g.distance) + ' m (had ' + site.radiusM + ' m)</div>' : '') +
+    (g.verdict ? '<div><b class="' + (g.ok ? 'ok' : 'bad') + '">' + esc(g.verdict) + '</b></div>' : '') +
+    '<div class="row" style="margin-top:6px">' + (g.busy ? '' : '<button class="btn sm sec" onclick="geoCheck(\'' + eid + '\')">' + (g.verdict || g.accuracy != null ? 'Cuba semula lokasi' : 'Semak lokasi saya') + '</button>') +
+    (g.overrideType ? '<button class="btn sm sec" onclick="geoOverride(this,\'' + eid + '\',\'' + g.overrideType + '\',\'' + esc(g.eventId || '') + '\')">Mohon pengecualian</button>' : '') + '</div></div>';
+}
+function geoPaint(id) { var el = $('geo-' + id); if (el) el.outerHTML = geoPanel(id); }
+function geoPaintAll() { Array.prototype.forEach.call(document.querySelectorAll('.geo'), function (el) { geoPaint(el.id.slice(4)); }); }
+function geoCheck(id) {
+  var keep = GEO[id] || {};
+  GEO[id] = { busy: true }; geoPaint(id);
+  gpsRead().then(function (g) { GEO[id] = geoPreview(g); if (keep.overrideType) { GEO[id].overrideType = keep.overrideType; GEO[id].eventId = keep.eventId; } geoPaint(id); });
+}
+function geoOverride(btn, id, type, eventId) {
+  var r = prompt('Sebab pengecualian ' + (type === 'CLOCK_IN' ? 'clock-in' : 'clock-out') + ' (cth: GPS tidak berfungsi dalam bangunan). Admin akan menyemak; masa yang direkod ialah masa permohonan ini.');
+  if (r) act(btn, 'requestGeoOverride', { shiftId: id, type: type, eventId: eventId, reason: r }, 2).then(function (d) { if (d) delete GEO[id]; });
 }
 function breakEx(btn, id) { var r = prompt('Why could you not take your break? (clinical workload, etc.)'); if (r) act(btn, 'requestBreakException', { shiftId: id, reason: r }, 2); }
 function addProc(btn, id) {
@@ -282,19 +356,24 @@ function viewEarnings() {
 function viewRequests() {
   return office().then(function (d) {
     var list = d.requests.slice().reverse().sort(function (a, b) { return /^Pending/.test(b.Status) - /^Pending/.test(a.Status); });
-    $('app').innerHTML = '<div class="card"><h3>Overtime, break exceptions & corrections</h3><p class="muted">Admin reviews and recommends; management gives the final decision. The same person cannot do both.</p>' +
+    $('app').innerHTML = '<div class="card"><h3>Overtime, break exceptions, corrections & location overrides</h3><p class="muted">Admin reviews and recommends; management gives the final decision. The same person cannot do both. Location overrides (GEO OVERRIDE) are decided once by admin or management, with a reason.</p>' +
       table(list, [['Request', function (q) { return esc(q.RequestID) + '<br><span class="muted">' + esc(q.Type.replace('_', ' ')) + '</span>'; }],
         ['Staff / shift', function (q) { return esc(staffName(q.StaffID)) + '<br><span class="muted">' + esc(q.ShiftID) + '</span>'; }],
-        ['Minutes', function (q) { return q.Type === 'OVERTIME' ? esc(q.RequestedMinutes) + (q.ApprovedMinutes !== '' ? ' → ' + esc(q.ApprovedMinutes) : '') : q.Type === 'BREAK_EXCEPTION' ? esc(q.RequestedMinutes) + ' (break)' : esc(q.Payload ? dt(JSON.parse(q.Payload).clockIn) + ' → ' + dt(JSON.parse(q.Payload).clockOut) : ''); }],
+        ['Minutes', function (q) { if (q.Type === 'GEO_OVERRIDE') { var g = JSON.parse(q.Payload); return esc(g.action.replace('_', '-')) + ' @ ' + dt(g.requestedAt); } return q.Type === 'OVERTIME' ? esc(q.RequestedMinutes) + (q.ApprovedMinutes !== '' ? ' → ' + esc(q.ApprovedMinutes) : '') : q.Type === 'BREAK_EXCEPTION' ? esc(q.RequestedMinutes) + ' (break)' : esc(q.Payload ? dt(JSON.parse(q.Payload).clockIn) + ' → ' + dt(JSON.parse(q.Payload).clockOut) : ''); }],
         ['Reason', 'Reason'], ['Admin', function (q) { return q.AdminRecommendation ? esc(q.AdminRecommendation) + '<br><span class="muted">' + esc(q.AdminBy) + ' ' + esc(q.AdminNote) + '</span>' : ''; }],
         ['Status', function (q) { return pill(q.Status) + (q.DecidedBy ? '<br><span class="muted">' + esc(q.DecidedBy) + '</span>' : ''); }]],
         function (q) {
           var id = esc(q.RequestID), b = '';
+          if (q.Type === 'GEO_OVERRIDE') return q.Status === 'Pending Admin Review' ? '<button class="btn sm" onclick="geoDec(this,\'' + id + '\',true)">Approve override</button><button class="btn sm warn" onclick="geoDec(this,\'' + id + '\',false)">Reject override</button>' : '';
           if (q.Status === 'Pending Admin Review') b += '<button class="btn sm" onclick="rec(this,\'' + id + '\',\'Approve\',\'' + q.Type + '\',' + Number(q.RequestedMinutes) + ')">Recommend approve</button><button class="btn sm sec" onclick="rec(this,\'' + id + '\',\'Reject\')">Recommend reject</button>';
           if (q.Status === 'Pending Management Approval' && ME.role === 'MANAGEMENT') b += '<button class="btn sm" onclick="dec(this,\'' + id + '\',true,\'' + q.Type + '\',\'' + esc(q.ApprovedMinutes) + '\')">Approve</button><button class="btn sm warn" onclick="dec(this,\'' + id + '\',false)">Reject</button>';
           return b;
         }) + '</div>';
   });
+}
+function geoDec(btn, id, approve) {
+  var n = prompt(approve ? 'Reason for approving (e.g. confirmed present at the counter):' : 'Reason for rejecting:', ''); if (n === null) return;
+  act(btn, 'decideGeoOverride', { requestId: id, approve: approve, note: n });
 }
 function rec(btn, id, r, type, mins) {
   var args = { requestId: id, recommendation: r };
@@ -356,7 +435,8 @@ function viewAttendance() {
       '<div><label>Reason / evidence</label><input name="reason" required></div><div><button class="btn">Send to management</button></div></form></div>' +
       '<div class="card"><h3>Attendance records</h3>' + table(list, [['Shift', function (a) { var s = shifts[a.ShiftID]; return s ? esc(s.Date + ' ' + s.Start + '–' + s.End) + '<br><span class="muted">' + esc(a.ShiftID) + '</span>' : esc(a.ShiftID); }],
         ['Staff', function (a) { return esc(staffName(a.StaffID)); }], ['In', function (a) { return dt(a.ClockIn); }], ['Out', function (a) { return dt(a.ClockOut); }],
-        ['Late', 'LateMin'], ['Early', 'EarlyMin'], ['Extra', 'ExtraMin'], ['Status', function (a) { return pill(a.Status); }]]) + '</div>';
+        ['Late', 'LateMin'], ['Early', 'EarlyMin'], ['Extra', 'ExtraMin'], ['Status', function (a) { return pill(a.Status); }],
+        ['GPS in / out', function (a) { return esc(a.ClockInGeo || '') + (a.ClockOutGeo ? '<br>' + esc(a.ClockOutGeo) : ''); }]]) + '</div>';
     $('fCor').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'correctAttendance', formData(this)); };
   });
 }
@@ -469,16 +549,39 @@ function viewDashboard(f) {
   });
 }
 
+var GEO_REJ_ONLY = true;
+function viewGeoLog() {
+  return Promise.all([office(), call('geoLog')]).then(function (r) {
+    var d = r[1], list = d.events.filter(function (e) { return !GEO_REJ_ONLY || e.Result === 'REJECTED'; });
+    $('app').innerHTML = '<div class="card"><h3>GPS attendance attempts</h3><p class="muted">Geofence mode: <b>' + esc(d.mode) + '</b>. Location is captured only when staff tap Clock In / Clock Out. Exact coordinates are erased after the retention period. Decide overrides in the Requests tab.</p>' +
+      '<label style="font-size:14px;color:var(--ink)"><input type="checkbox" ' + (GEO_REJ_ONLY ? 'checked' : '') + ' onchange="GEO_REJ_ONLY=this.checked;show(TAB)"> Rejected attempts only</label></div>' +
+      '<div class="card">' + table(list, [['Time', function (e) { return dt(e.ServerTime); }], ['Staff', function (e) { return esc(staffName(e.StaffID)) + '<br><span class="muted">' + esc(e.ShiftID) + '</span>'; }],
+        ['Action', function (e) { return esc(String(e.Type).replace('_', '-')); }], ['Result', function (e) { return pill(e.Result) + (e.Mode === 'MONITOR' ? '<br><span class="muted">monitor</span>' : ''); }],
+        ['Check', function (e) { return esc(e.GeofenceStatus) + '<br><span class="muted">' + esc(e.Reason) + '</span>'; }],
+        ['Distance', function (e) { return e.DistanceM !== '' ? esc(e.DistanceM) + ' m' : '—'; }], ['Accuracy', function (e) { return e.AccuracyM !== '' ? '±' + esc(e.AccuracyM) + ' m' : '—'; }],
+        ['Override', function (e) { return esc(e.OverrideRef); }]]) + '</div>';
+  });
+}
 function viewSettings() {
   return call('settingsData').then(function (d) {
+    var L = d.locations[0] || {};
+    var geoCard = '<div class="card"><h3>Clinic location (GPS geofence)</h3><p class="muted">Set GEOFENCE_MODE, GPS_MAX_ACCURACY_M, GPS_MAX_AGE_SECONDS and GPS_RETENTION_DAYS in the table above (OFF → MONITOR → ENFORCE). ' +
+      'Saving below confirms these coordinates; ENFORCE is only allowed after that. Check the pin on Google Maps first: 0.0001° is about 11 m.</p>' +
+      table(d.locations, [['ID', 'LocationID'], ['Name', 'Name'], ['Lat, Lng', function (l) { return esc(l.Latitude + ', ' + l.Longitude); }], ['Radius', function (l) { return esc(l.RadiusM) + ' m'; }], ['Active', 'Active'],
+        ['Confirmed', function (l) { return l.ConfirmedBy ? esc(l.ConfirmedBy) + '<br><span class="muted">' + dt(l.ConfirmedAt) + '</span>' : '<span class="pill bad">Not confirmed</span>'; }]]) +
+      '<form class="grid" id="fLoc" style="margin-top:10px"><div><label>Location ID</label><input name="locationId" value="' + esc(L.LocationID || 'LOC-AKASIA') + '" required></div><div><label>Name</label><input name="name" value="' + esc(L.Name || '') + '" required></div>' +
+      '<div><label>Latitude (decimal)</label><input name="latitude" inputmode="decimal" value="' + esc(L.Latitude) + '" required></div><div><label>Longitude (decimal)</label><input name="longitude" inputmode="decimal" value="' + esc(L.Longitude) + '" required></div>' +
+      '<div><label>Radius (m)</label><input type="number" name="radiusM" min="10" max="1000" value="' + esc(L.RadiusM || 75) + '" required></div><div><label>Active</label><select name="active"><option>TRUE</option><option' + (L.Active === 'FALSE' ? ' selected' : '') + '>FALSE</option></select></div>' +
+      '<div><button class="btn">Save & confirm location</button></div></form></div>';
     $('app').innerHTML = '<div class="card"><h3>Policy settings</h3>' + table(d.settings, [['Setting', 'Key'], ['Value', function (s) { return '<b>' + esc(s.Value) + '</b>'; }], ['Notes', 'Notes']],
         function (s) { return '<button class="btn sm sec" onclick="var v=prompt(\'' + esc(s.Key) + '\',\'' + esc(s.Value) + '\');if(v!==null)act(this,\'updateSetting\',{key:\'' + esc(s.Key) + '\',value:v})">Edit</button>'; }) + '</div>' +
-      '<div class="card"><h3>Hourly rates (history kept; new rates apply from their effective date)</h3><form class="grid" id="fRate">' +
+      geoCard + '<div class="card"><h3>Hourly rates (history kept; new rates apply from their effective date)</h3><form class="grid" id="fRate">' +
       '<div><label>Role</label><select name="category"><option>CA</option><option>NURSE_MA</option><option>DOCTOR</option></select></div><div><label>Day type</label><select name="dayType"><option>WEEKDAY</option><option>WEEKEND</option><option>PUBLIC_HOLIDAY</option></select></div>' +
       '<div><label>RM / hour</label><input type="number" step="0.01" name="rate" required></div><div><label>Effective from</label><input type="date" name="effectiveFrom" required></div><div><button class="btn">Add rate</button></div></form>' +
       table(d.rates.slice().sort(function (a, b) { return (a.Category + a.DayType + b.EffectiveFrom).localeCompare(b.Category + b.DayType + a.EffectiveFrom); }), [['Role', 'Category'], ['Day', 'DayType'], ['RM/h', function (r) { return rm(r.HourlyRate); }], ['From', 'EffectiveFrom'], ['Set by', 'SetBy']]) + '</div>' +
       '<div class="card"><h3>Public holidays</h3><p class="muted">Shifts on these dates use PUBLIC_HOLIDAY rates. If none is set, those shifts are held out of payroll.</p><form class="grid" id="fHol"><div><label>Date</label><input type="date" name="date" required></div><div><label>Name</label><input name="name"></div><div><button class="btn">Add</button></div></form>' +
       table(d.holidays, [['Date', 'Date'], ['Name', 'Name'], ['Added by', 'AddedBy']]) + '</div>';
+    $('fLoc').onsubmit = function (e) { e.preventDefault(); if (confirm('Confirm these coordinates and radius for the clinic geofence?')) act(this.querySelector('button'), 'saveLocation', formData(this)); };
     $('fRate').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'setRate', formData(this)); };
     $('fHol').onsubmit = function (e) { e.preventDefault(); act(this.querySelector('button'), 'addHoliday', formData(this)); };
   });
