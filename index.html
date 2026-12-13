@@ -196,7 +196,7 @@ var TABS = {
   'GPS Log': { need: 'office', fn: viewGeoLog }, 'Staff': { need: 'office', fn: viewStaff }, 'QR & Links': { need: 'office', fn: viewQr },
   'Settings': { need: 'MANAGEMENT', fn: viewSettings }, 'Audit Log': { need: 'MANAGEMENT', fn: viewAudit }
 };
-function allowed(t) { var n = TABS[t].need; return n === 'staff' ? !!ME.staff : n === 'office' ? ME.role !== 'STAFF' : ME.role === n; }
+function allowed(t) { var n = TABS[t].need; if (t === 'GPS Log' && !ME.geo) return false; /* backend without GPS support */ return n === 'staff' ? !!ME.staff : n === 'office' ? ME.role !== 'STAFF' : ME.role === n; }
 function show(t) {
   TAB = t;
   $('tabs').innerHTML = Object.keys(TABS).filter(allowed).map(function (k) { return '<button class="' + (k === t ? 'on' : '') + '" onclick="show(\'' + k + '\')">' + k + '</button>'; }).join('');
@@ -564,7 +564,7 @@ function viewGeoLog() {
 }
 function viewSettings() {
   return call('settingsData').then(function (d) {
-    var L = d.locations[0] || {};
+    d.locations = d.locations || []; var L = d.locations[0] || {}; // older backend (before GPS) sends no locations
     var geoCard = '<div class="card"><h3>Clinic location (GPS geofence)</h3><p class="muted">Set GEOFENCE_MODE, GPS_MAX_ACCURACY_M, GPS_MAX_AGE_SECONDS and GPS_RETENTION_DAYS in the table above (OFF → MONITOR → ENFORCE). ' +
       'Saving below confirms these coordinates; ENFORCE is only allowed after that. Check the pin on Google Maps first: 0.0001° is about 11 m.</p>' +
       table(d.locations, [['ID', 'LocationID'], ['Name', 'Name'], ['Lat, Lng', function (l) { return esc(l.Latitude + ', ' + l.Longitude); }], ['Radius', function (l) { return esc(l.RadiusM) + ' m'; }], ['Active', 'Active'],
